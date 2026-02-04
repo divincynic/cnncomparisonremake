@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CNN Comparison Educational Tool</title>
+
+  <!-- React 18 -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=JetBrains+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <script>
+    // Tailwind config (nice modern palette + dark mode)
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['IBM Plex Sans', 'ui-sans-serif', 'system-ui'],
+            serif: ['Playfair Display', 'ui-serif', 'Georgia'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular']
+          },
+          boxShadow: {
+            soft: '0 10px 30px rgba(0,0,0,0.10)',
+            softer: '0 8px 20px rgba(0,0,0,0.08)',
+            glow: '0 0 0 1px rgba(255,255,255,0.06), 0 10px 40px rgba(59,130,246,0.25)'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root { color-scheme: light; }
+    html.dark { color-scheme: dark; }
+
+    h1, h2, h3 { font-family: 'Playfair Display', serif; }
+    code, pre { font-family: 'JetBrains Mono', monospace; }
+
+    /* Subtle animated gradient background */
+    .bg-aurora {
+      background: radial-gradient(1200px circle at 10% 10%, rgba(59,130,246,0.20), transparent 40%),
+                  radial-gradient(900px circle at 90% 20%, rgba(236,72,153,0.18), transparent 45%),
+                  radial-gradient(1000px circle at 70% 90%, rgba(16,185,129,0.18), transparent 45%),
+                  linear-gradient(180deg, rgba(248,250,252,1), rgba(241,245,249,1));
+    }
+    html.dark .bg-aurora {
+      background: radial-gradient(1200px circle at 10% 10%, rgba(59,130,246,0.22), transparent 40%),
+                  radial-gradient(900px circle at 90% 20%, rgba(236,72,153,0.18), transparent 45%),
+                  radial-gradient(1000px circle at 70% 90%, rgba(16,185,129,0.16), transparent 45%),
+                  linear-gradient(180deg, rgba(2,6,23,1), rgba(3,7,18,1));
+    }
+
+    .glass {
+      background: rgba(255,255,255,0.70);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(15,23,42,0.08);
+    }
+    html.dark .glass {
+      background: rgba(2,6,23,0.55);
+      border: 1px solid rgba(148,163,184,0.16);
+    }
+
+    .code-surface {
+      background: rgba(3,7,18,0.92);
+      border: 1px solid rgba(148,163,184,0.18);
+    }
+
+    @keyframes floatIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-floatIn { animation: floatIn 250ms ease-out; }
+
+    /* nicer scrollbar for code blocks */
+    pre::-webkit-scrollbar { height: 10px; }
+    pre::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 999px; }
+    pre::-webkit-scrollbar-track { background: transparent; }
+  </style>
+</head>
+
+<body class="h-full">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useEffect, useMemo, useState } = React;
+
+    // ----------------------------
+    // YOUR SAME CONTENT (unchanged)
+    // ----------------------------
+    const sections = {
+      setup: {
+        title: "Setup",
+        steps: [
+          { text: "Step 1: Load the digits dataset (8×8 grayscale images, 10 classes)" },
+          { text: "Step 2: Reshape images to have channel dimension (samples, height, width, channels)" },
+          { text: "Step 3: Normalize pixel values to [0, 1] range" },
+          { text: "Step 4: Convert labels to one-hot encoded format" },
+          { text: "Step 5: Split data into training and test sets" }
+        ],
+        numpy: `import numpy as np
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+
+# STEP 1: Load the digits dataset (8×8 grayscale images, 10 classes)
+digits = load_digits()
+X, y = digits.data, digits.target
+
+# STEP 2: Reshape images to have channel dimension
+X = X.reshape(-1, 8, 8, 1)
+
+# STEP 3: Normalize pixel values to [0, 1] range
+X = X / 16.0
+
+# STEP 4: Convert labels to one-hot encoded format
+y_onehot = np.zeros((y.size, 10))
+y_onehot[np.arange(y.size), y] = 1
+
+# STEP 5: Split data into training and test sets
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y_onehot, test_size=0.2, random_state=42
+)
+
+print(f"Training samples: {X_train.shape[0]}")
+print(f"Test samples: {X_test.shape[0]}")
+print(f"Image shape: {X_train.shape[1:]}")`,
+        tensorflow: `import tensorflow as tf
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+
+# STEP 1: Load the digits dataset (8×8 grayscale images, 10 classes)
+digits = load_digits()
+X, y = digits.data, digits.target
+
+# STEP 2: Reshape images to have channel dimension
+X = X.reshape(-1, 8, 8, 1)
+
+# STEP 3: Normalize pixel values to [0, 1] range
+X = tf.cast(X, tf.float32) / 16.0
+
+# STEP 4: Convert labels to one-hot encoded format
+y = tf.one_hot(y, depth=10)
+
+# STEP 5: Split data into training and test sets
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+print(f"Training samples: {X_train.shape[0]}")
+print(f"Test samples: {X_test.shape[0]}")`,
+        keras: `from tensorflow import keras
+from sklearn.datasets import load_digits
+
+# STEP 1: Load the digits dataset (8×8 grayscale images, 10 classes)
+digits = load_digits()
+X, y = digits.data, digits.target
+
+# STEP 2: Reshape images to have channel dimension
+X = X.reshape(-1, 8, 8, 1)
+
+# STEP 3: Normalize pixel values to [0, 1] range
+X = X / 16.0
+
+# STEP 4: Convert labels to one-hot encoded format
+y = keras.utils.to_categorical(y, 10)
+
+# STEP 5: Split data into training and test sets
+from sklearn.model_selection import train_test_split
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)`,
+        takeawayNumpy: "NumPy requires manual reshaping and one-hot encoding using index operations. You explicitly create the encoding matrix and populate it with loops or indexing.",
+        takeawayTensorflow: "TensorFlow provides built-in functions like tf.one_hot() and tf.cast() that handle common preprocessing tasks more concisely while maintaining explicit control.",
+        takeawayKeras: "Keras offers the highest-level utilities like keras.utils.to_categorical() that abstract away implementation details, making preprocessing code extremely concise."
+      },
+      conv: {
+        title: "Convolutional Layer",
+        steps: [
+          { text: "Step 1: Initialize random filters (kernels) of size 3×3" },
+          { text: "Step 2: Initialize bias terms for each filter" },
+          { text: "Step 3: Iterate over each position in the output feature map" },
+          { text: "Step 4: Extract the 3×3 input patch at current position" },
+          { text: "Step 5: Compute element-wise multiplication of patch with filter" },
+          { text: "Step 6: Sum the products and add bias" },
+          { text: "Step 7: Apply ReLU activation (max(0, x))" }
+        ],
+        numpy: `def conv2d_forward(X, W, b):
+    batch_size, h, w, in_channels = X.shape
+    num_filters, fh, fw, _ = W.shape
+    out_h = h - fh + 1
+    out_w = w - fw + 1
+    
+    output = np.zeros((batch_size, out_h, out_w, num_filters))
+    
+    for n in range(batch_size):
+        for f in range(num_filters):
+
+# STEP 3: Iterate over each position in output feature map
+            for i in range(out_h):
+                for j in range(out_w):
+
+# STEP 4: Extract the 3×3 input patch at current position
+                    patch = X[n, i:i+fh, j:j+fw, :]
+
+# STEP 5: Compute element-wise multiplication
+# STEP 6: Sum the products and add bias
+                    output[n, i, j, f] = np.sum(patch * W[f]) + b[f]
+
+# STEP 7: Apply ReLU activation
+    output = np.maximum(0, output)
+    return output
+
+# STEP 1: Initialize random filters (8 filters, 3×3, 1 input channel)
+W_conv = np.random.randn(8, 3, 3, 1) * 0.1
+
+# STEP 2: Initialize bias terms for each filter
+b_conv = np.zeros(8)
+
+# Apply convolution
+conv_output = conv2d_forward(X_train, W_conv, b_conv)
+print(f"Conv output shape: {conv_output.shape}")`,
+        tensorflow: `# STEP 1: Initialize random filters (8 filters, 3×3, 1 input channel)
+W_conv = tf.Variable(tf.random.normal([3, 3, 1, 8], stddev=0.1))
+
+# STEP 2: Initialize bias terms for each filter
+b_conv = tf.Variable(tf.zeros([8]))
+
+def conv2d_forward(X, W, b):
+
+# STEP 3: Iterate over each position in output (implicit in tf.nn.conv2d)
+# STEP 4: Extract patches (implicit in tf.nn.conv2d)
+# STEP 5-6: Compute convolution operation
+    conv = tf.nn.conv2d(X, W, strides=1, padding='VALID')
+    conv = tf.nn.bias_add(conv, b)
+
+# STEP 7: Apply ReLU activation
+    return tf.nn.relu(conv)
+
+# Apply convolution
+conv_output = conv2d_forward(X_train, W_conv, b_conv)
+print(f"Conv output shape: {conv_output.shape}")`,
+        keras: `# STEP 1-2: Initialize filters and biases (handled by Conv2D layer)
+# STEP 3-7: All convolution and activation operations (encapsulated)
+conv_layer = keras.layers.Conv2D(
+    filters=8,
+    kernel_size=(3, 3),
+    activation='relu',
+    padding='valid',
+    input_shape=(8, 8, 1)
+)
+
+# Apply convolution
+conv_output = conv_layer(X_train)
+print(f"Conv output shape: {conv_output.shape}")`,
+        takeawayNumpy: "NumPy implementation reveals the four nested loops: batch, filters, height, width. You see exactly how each 3×3 patch is extracted, multiplied element-wise, summed, and passed through ReLU.",
+        takeawayTensorflow: "TensorFlow's tf.nn.conv2d() handles the nested loops internally using optimized C++ code. You still manage weights and biases as Variables but the convolution operation is a single function call.",
+        takeawayKeras: "Keras completely encapsulates filters, biases, convolution, and activation into a single Conv2D layer object. The entire operation becomes one line of code with intuitive parameters."
+      },
+      pool: {
+        title: "Pooling Layer",
+        steps: [
+          { text: "Step 1: Determine output dimensions based on pool size and stride" },
+          { text: "Step 2: Create output array with reduced spatial dimensions" },
+          { text: "Step 3: Iterate over each position in the output" },
+          { text: "Step 4: Extract the 2×2 pooling window from input" },
+          { text: "Step 5: Compute maximum value within the window" },
+          { text: "Step 6: Store the max value in the output" }
+        ],
+        numpy: `def max_pool2d(X, pool_size=2):
+    batch_size, h, w, channels = X.shape
+
+# STEP 1: Determine output dimensions
+    out_h = h // pool_size
+    out_w = w // pool_size
+
+# STEP 2: Create output array with reduced spatial dimensions
+    output = np.zeros((batch_size, out_h, out_w, channels))
+    
+    for n in range(batch_size):
+        for c in range(channels):
+
+# STEP 3: Iterate over each position in the output
+            for i in range(out_h):
+                for j in range(out_w):
+
+# STEP 4: Extract the 2×2 pooling window from input
+                    h_start = i * pool_size
+                    w_start = j * pool_size
+                    window = X[n, h_start:h_start+pool_size, 
+                              w_start:w_start+pool_size, c]
+
+# STEP 5: Compute maximum value within the window
+# STEP 6: Store the max value in the output
+                    output[n, i, j, c] = np.max(window)
+    
+    return output
+
+# Apply pooling
+pool_output = max_pool2d(conv_output, pool_size=2)
+print(f"Pool output shape: {pool_output.shape}")`,
+        tensorflow: `def max_pool2d(X, pool_size=2):
+
+# STEP 1-2: Determine output dimensions (implicit)
+# STEP 3-6: Extract windows and compute max (implicit in tf.nn.max_pool2d)
+    return tf.nn.max_pool2d(
+        X, 
+        ksize=pool_size, 
+        strides=pool_size, 
+        padding='VALID'
+    )
+
+# Apply pooling
+pool_output = max_pool2d(conv_output, pool_size=2)
+print(f"Pool output shape: {pool_output.shape}")`,
+        keras: `# STEP 1-6: All pooling operations encapsulated in MaxPooling2D layer
+pool_layer = keras.layers.MaxPooling2D(
+    pool_size=(2, 2),
+    strides=2,
+    padding='valid'
+)
+
+# Apply pooling
+pool_output = pool_layer(conv_output)
+print(f"Pool output shape: {pool_output.shape}")`,
+        takeawayNumpy: "NumPy shows the exact mechanics: sliding a 2×2 window across the feature map, extracting each window, and finding the maximum. The four nested loops make the computational cost transparent.",
+        takeawayTensorflow: "TensorFlow's tf.nn.max_pool2d() performs the same operation but uses optimized low-level code. You specify the pooling parameters but don't implement the sliding window logic.",
+        takeawayKeras: "Keras provides MaxPooling2D as a layer object that handles all pooling details. It integrates seamlessly with other layers, maintaining the high-level Sequential or Functional API pattern."
+      },
+      flatten: {
+        title: "Flatten",
+        steps: [
+          { text: "Step 1: Get the current shape (batch_size, height, width, channels)" },
+          { text: "Step 2: Calculate the flattened feature size (height × width × channels)" },
+          { text: "Step 3: Reshape to 2D array (batch_size, flattened_features)" },
+          { text: "Step 4: Verify the output shape matches expectations" }
+        ],
+        numpy: `def flatten(X):
+
+# STEP 1: Get the current shape
+    batch_size = X.shape[0]
+    
+# STEP 2: Calculate the flattened feature size
+    feature_size = X.shape[1] * X.shape[2] * X.shape[3]
+    
+# STEP 3: Reshape to 2D array
+    return X.reshape(batch_size, feature_size)
+
+# Apply flattening
+flatten_output = flatten(pool_output)
+
+# STEP 4: Verify the output shape
+print(f"Flatten output shape: {flatten_output.shape}")
+print(f"Features per sample: {flatten_output.shape[1]}")`,
+        tensorflow: `def flatten(X):
+
+# STEP 1: Get the current shape
+    batch_size = tf.shape(X)[0]
+    
+# STEP 2-3: Calculate size and reshape in one operation
+    return tf.reshape(X, [batch_size, -1])
+
+# Apply flattening
+flatten_output = flatten(pool_output)
+
+# STEP 4: Verify the output shape
+print(f"Flatten output shape: {flatten_output.shape}")`,
+        keras: `# STEP 1-4: All flattening operations in Flatten layer
+flatten_layer = keras.layers.Flatten()
+
+# Apply flattening
+flatten_output = flatten_layer(pool_output)
+print(f"Flatten output shape: {flatten_output.shape}")`,
+        takeawayNumpy: "NumPy makes the reshape operation explicit: you calculate the total feature size (3 × 3 × 8 = 72) and manually reshape the array from 4D to 2D.",
+        takeawayTensorflow: "TensorFlow's tf.reshape() with the -1 flag automatically infers the flattened dimension size. This is more concise but still requires you to write the reshape operation.",
+        takeawayKeras: "Keras provides a Flatten() layer that handles the reshaping automatically. It fits naturally into the layer sequence and requires no dimension calculations."
+      },
+      dense: {
+        title: "Dense Layer",
+        steps: [
+          { text: "Step 1: Initialize weight matrix (input_features × output_units)" },
+          { text: "Step 2: Initialize bias vector (one value per output unit)" },
+          { text: "Step 3: Perform matrix multiplication (X @ W)" },
+          { text: "Step 4: Add bias to each output unit" },
+          { text: "Step 5: Apply activation function" }
+        ],
+        numpy: `def dense_forward(X, W, b, activation='relu'):
+
+# STEP 3: Perform matrix multiplication
+    output = np.dot(X, W)
+    
+# STEP 4: Add bias to each output unit
+    output = output + b
+    
+# STEP 5: Apply activation function
+    if activation == 'relu':
+        output = np.maximum(0, output)
+    elif activation == 'softmax':
+        exp_vals = np.exp(output - np.max(output, axis=1, keepdims=True))
+        output = exp_vals / np.sum(exp_vals, axis=1, keepdims=True)
+    
+    return output
+
+# STEP 1: Initialize weight matrix (72 inputs → 10 outputs)
+W_dense = np.random.randn(72, 10) * 0.1
+
+# STEP 2: Initialize bias vector
+b_dense = np.zeros(10)
+
+# Apply dense layer with softmax
+dense_output = dense_forward(flatten_output, W_dense, b_dense, 'softmax')
+print(f"Dense output shape: {dense_output.shape}")
+print(f"Sample prediction: {dense_output[0]}")`,
+        tensorflow: `# STEP 1: Initialize weight matrix (72 inputs → 10 outputs)
+W_dense = tf.Variable(tf.random.normal([72, 10], stddev=0.1))
+
+# STEP 2: Initialize bias vector
+b_dense = tf.Variable(tf.zeros([10]))
+
+def dense_forward(X, W, b, activation='relu'):
+
+# STEP 3: Perform matrix multiplication
+    output = tf.matmul(X, W)
+    
+# STEP 4: Add bias to each output unit
+    output = tf.nn.bias_add(output, b)
+    
+# STEP 5: Apply activation function
+    if activation == 'relu':
+        return tf.nn.relu(output)
+    elif activation == 'softmax':
+        return tf.nn.softmax(output)
+
+# Apply dense layer with softmax
+dense_output = dense_forward(flatten_output, W_dense, b_dense, 'softmax')
+print(f"Dense output shape: {dense_output.shape}")`,
+        keras: `# STEP 1-5: All operations encapsulated in Dense layer
+dense_layer = keras.layers.Dense(
+    units=10,
+    activation='softmax'
+)
+
+# Apply dense layer
+dense_output = dense_layer(flatten_output)
+print(f"Dense output shape: {dense_output.shape}")`,
+        takeawayNumpy: "NumPy exposes the fundamental linear algebra: matrix multiplication (X @ W), bias addition, and activation functions. You implement softmax explicitly with exponentiation and normalization.",
+        takeawayTensorflow: "TensorFlow provides optimized functions like tf.matmul() and tf.nn.softmax() that perform the same operations faster. You still manage weights and biases but use built-in activation functions.",
+        takeawayKeras: "Keras completely abstracts the dense layer into a single object with intuitive parameters. Weight initialization, matrix multiplication, bias addition, and activation are all handled internally."
+      },
+      training: {
+        title: "Training Loop",
+        steps: [
+          { text: "Step 1: Initialize learning rate and number of epochs" },
+          { text: "Step 2: For each epoch, iterate through training data" },
+          { text: "Step 3: Forward pass: compute predictions through all layers" },
+          { text: "Step 4: Compute loss (categorical cross-entropy)" },
+          { text: "Step 5: Backward pass: compute gradients (TF/Keras only)" },
+          { text: "Step 6: Update weights using gradient descent" },
+          { text: "Step 7: Track and display training metrics" }
+        ],
+        numpy: `# NOTE: NumPy doesn't include backpropagation in this educational example
+# This demonstrates forward pass only
+
+# STEP 1: Initialize learning rate and number of epochs
+learning_rate = 0.01
+epochs = 10
+
+# STEP 2: For each epoch, iterate through training data
+for epoch in range(epochs):
+
+# STEP 3: Forward pass through all layers
+    conv_out = conv2d_forward(X_train, W_conv, b_conv)
+    pool_out = max_pool2d(conv_out)
+    flat_out = flatten(pool_out)
+    predictions = dense_forward(flat_out, W_dense, b_dense, 'softmax')
+    
+# STEP 4: Compute loss (categorical cross-entropy)
+    loss = -np.mean(np.sum(y_train * np.log(predictions + 1e-8), axis=1))
+    
+# STEP 5-6: Manual gradient computation omitted (complex calculus)
+    # In practice: compute ∂L/∂W for each layer
+    # Update: W = W - learning_rate * ∂L/∂W
+    
+# STEP 7: Track and display training metrics
+    accuracy = np.mean(np.argmax(predictions, axis=1) == 
+                       np.argmax(y_train, axis=1))
+    print(f"Epoch {epoch+1}: Loss={loss:.4f}, Acc={accuracy:.4f}")`,
+        tensorflow: `# STEP 1: Initialize learning rate and optimizer
+optimizer = tf.optimizers.SGD(learning_rate=0.01)
+epochs = 10
+
+# STEP 2: For each epoch, iterate through training data
+for epoch in range(epochs):
+    with tf.GradientTape() as tape:
+
+# STEP 3: Forward pass through all layers
+        conv_out = conv2d_forward(X_train, W_conv, b_conv)
+        pool_out = max_pool2d(conv_out)
+        flat_out = flatten(pool_out)
+        predictions = dense_forward(flat_out, W_dense, b_dense, 'softmax')
+        
+# STEP 4: Compute loss (categorical cross-entropy)
+        loss = tf.reduce_mean(
+            tf.keras.losses.categorical_crossentropy(y_train, predictions)
+        )
+    
+# STEP 5: Backward pass - compute gradients automatically
+    gradients = tape.gradient(loss, [W_conv, b_conv, W_dense, b_dense])
+    
+# STEP 6: Update weights using gradient descent
+    optimizer.apply_gradients(zip(gradients, [W_conv, b_conv, W_dense, b_dense]))
+    
+# STEP 7: Track and display training metrics
+    accuracy = tf.reduce_mean(
+        tf.cast(tf.equal(tf.argmax(predictions, 1), tf.argmax(y_train, 1)), tf.float32)
+    )
+    print(f"Epoch {epoch+1}: Loss={loss:.4f}, Acc={accuracy:.4f}")`,
+        keras: `# STEP 1: Build complete model and compile with optimizer
+model = keras.Sequential([
+    keras.layers.Conv2D(8, (3, 3), activation='relu', input_shape=(8, 8, 1)),
+    keras.layers.MaxPooling2D((2, 2)),
+    keras.layers.Flatten(),
+    keras.layers.Dense(10, activation='softmax')
+])
+
+model.compile(
+    optimizer='sgd',
+    loss='categorical_crossentropy',
+    metrics=['accuracy']
+)
+
+# STEP 2-7: All training operations in fit() method
+history = model.fit(
+    X_train, y_train,
+    epochs=10,
+    batch_size=32,
+    verbose=1
+)`,
+        takeawayNumpy: "NumPy reveals the training loop structure but omits backpropagation (which requires complex calculus). You see the forward pass and loss computation, but gradient computation is left as an exercise.",
+        takeawayTensorflow: "TensorFlow's GradientTape automatically computes gradients through automatic differentiation. You write the forward pass, and TensorFlow handles the backward pass. This is the key power of modern frameworks.",
+        takeawayKeras: "Keras completely encapsulates training in the fit() method. You define the model architecture, compile it with an optimizer and loss, and fit() handles batching, gradient computation, weight updates, and metric tracking."
+      },
+      evaluation: {
+        title: "Evaluation",
+        steps: [
+          { text: "Step 1: Forward pass on test data (no gradient computation)" },
+          { text: "Step 2: Compute predictions from model output" },
+          { text: "Step 3: Calculate accuracy (fraction of correct predictions)" },
+          { text: "Step 4: Compute confusion matrix for detailed analysis" },
+          { text: "Step 5: Display performance metrics" }
+        ],
+        numpy: `# STEP 1: Forward pass on test data
+conv_out = conv2d_forward(X_test, W_conv, b_conv)
+pool_out = max_pool2d(conv_out)
+flat_out = flatten(pool_out)
+test_predictions = dense_forward(flat_out, W_dense, b_dense, 'softmax')
+
+# STEP 2: Compute predictions from model output
+predicted_classes = np.argmax(test_predictions, axis=1)
+true_classes = np.argmax(y_test, axis=1)
+
+# STEP 3: Calculate accuracy
+test_accuracy = np.mean(predicted_classes == true_classes)
+
+# STEP 4: Compute confusion matrix
+confusion_matrix = np.zeros((10, 10), dtype=int)
+for true, pred in zip(true_classes, predicted_classes):
+    confusion_matrix[true, pred] += 1
+
+# STEP 5: Display performance metrics
+print(f"Test Accuracy: {test_accuracy:.4f}")
+print(f"Correct predictions: {np.sum(predicted_classes == true_classes)}")
+print(f"Total samples: {len(true_classes)}")
+print("\\nConfusion Matrix:")
+print(confusion_matrix)`,
+        tensorflow: `# STEP 1: Forward pass on test data (no gradient tracking)
+conv_out = conv2d_forward(X_test, W_conv, b_conv)
+pool_out = max_pool2d(conv_out)
+flat_out = flatten(pool_out)
+test_predictions = dense_forward(flat_out, W_dense, b_dense, 'softmax')
+
+# STEP 2: Compute predictions from model output
+predicted_classes = tf.argmax(test_predictions, axis=1)
+true_classes = tf.argmax(y_test, axis=1)
+
+# STEP 3: Calculate accuracy
+test_accuracy = tf.reduce_mean(
+    tf.cast(tf.equal(predicted_classes, true_classes), tf.float32)
+)
+
+# STEP 4: Compute confusion matrix
+confusion_matrix = tf.math.confusion_matrix(true_classes, predicted_classes)
+
+# STEP 5: Display performance metrics
+print(f"Test Accuracy: {test_accuracy:.4f}")
+print("\\nConfusion Matrix:")
+print(confusion_matrix.numpy())`,
+        keras: `# STEP 1-3: All evaluation in evaluate() method
+test_loss, test_accuracy = model.evaluate(X_test, y_test, verbose=0)
+
+# STEP 2: Compute predictions
+test_predictions = model.predict(X_test, verbose=0)
+predicted_classes = np.argmax(test_predictions, axis=1)
+true_classes = np.argmax(y_test, axis=1)
+
+# STEP 4: Compute confusion matrix
+from sklearn.metrics import confusion_matrix
+cm = confusion_matrix(true_classes, predicted_classes)
+
+# STEP 5: Display performance metrics
+print(f"Test Accuracy: {test_accuracy:.4f}")
+print(f"Test Loss: {test_loss:.4f}")
+print("\\nConfusion Matrix:")
+print(cm)`,
+        takeawayNumpy: "NumPy evaluation requires manually running each layer's forward pass, computing accuracy with boolean comparisons, and building the confusion matrix with a loop over predictions.",
+        takeawayTensorflow: "TensorFlow provides vectorized operations for accuracy calculation and a built-in confusion_matrix function. You still need to orchestrate the forward pass but metrics are easier to compute.",
+        takeawayKeras: "Keras provides evaluate() and predict() methods that handle the entire evaluation pipeline. You get loss and accuracy automatically, and can use sklearn for additional metrics."
+      }
+    };
+
+    const discussionQuestions = {
+      setup: [
+        {
+          title: "Understanding Data Preprocessing",
+          questions: [
+            "Q1: Why do we normalize pixel values to the range [0, 1]? What would happen if we used raw pixel values (0-16)?",
+            "Q2: What is one-hot encoding and why is it necessary for classification tasks?",
+            "Q3: Compare the three implementations' approaches to one-hot encoding. Which is most readable?"
+          ]
+        },
+        {
+          title: "Shape Transformations",
+          questions: [
+            "Q1: Why do we reshape the images to include a channel dimension (8, 8, 1) instead of keeping them as (8, 8)?",
+            "Q2: What does the -1 dimension represent in each framework?",
+            "Q3: How would the reshaping change if we had RGB images instead of grayscale?"
+          ]
+        }
+      ],
+      conv: {
+        title: "Understanding Convolution",
+        questions: [
+          "Q1: In the NumPy implementation, identify the four nested loops. What does each loop represent?",
+          "Q2: Why does a 3×3 filter on an 8×8 image produce a 6×6 output?",
+          "Q3: What happens in 'STEP 5-6' where we multiply the patch by the filter and sum? Draw this for a single position."
+        ]
+      },
+      pool: {
+        title: "Max Pooling Mechanics",
+        questions: [
+          "Q1: How does a 2×2 max pooling operation reduce a 6×6 feature map to 3×3?",
+          "Q2: What information is lost during max pooling? What information is preserved?",
+          "Q3: Compare the NumPy nested loops to TensorFlow's single function call. What computation is being hidden?"
+        ]
+      },
+      flatten: {
+        title: "Flattening for Dense Layers",
+        questions: [
+          "Q1: Why must we flatten the 2D feature maps before passing them to a dense layer?",
+          "Q2: Calculate: A 3×3×8 tensor becomes what size when flattened?",
+          "Q3: Does the flattening operation involve any learnable parameters? Why or why not?"
+        ]
+      },
+      dense: {
+        title: "Dense Layer Computations",
+        questions: [
+          "Q1: What is the matrix multiplication in 'STEP 3' computing? What are the dimensions?",
+          "Q2: Why do we use softmax activation for the final layer in classification?",
+          "Q3: Compare the NumPy softmax implementation to TensorFlow's tf.nn.softmax(). What numerical stability issue does the NumPy code address?"
+        ]
+      },
+      training: {
+        title: "Training Dynamics",
+        questions: [
+          "Q1: Why can't the NumPy implementation include backpropagation? What would be required?",
+          "Q2: Explain how TensorFlow's GradientTape 'records' the forward pass. Why is this necessary?",
+          "Q3: In Keras, what happens inside model.fit() during each epoch?"
+        ]
+      },
+      evaluation: {
+        title: "Model Performance",
+        questions: [
+          "Q1: Why don't we compute gradients during evaluation?",
+          "Q2: What does the confusion matrix tell us that accuracy alone doesn't?",
+          "Q3: Compare the code complexity for evaluation across all three frameworks. What pattern do you notice?"
+        ]
+      }
+    };
+
+    // ----------------------------
+    // UI Components
+    // ----------------------------
+    function IconSun() {
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12Z"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+        </svg>
+      );
+    }
+    function IconMoon() {
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>
+        </svg>
+      );
+    }
+
+    function copyToClipboard(text) {
+      if (!navigator?.clipboard) return;
+      navigator.clipboard.writeText(text);
+    }
+
+    function CNNComparisonModern() {
+      const [activeSection, setActiveSection] = useState('setup');
+      const [showQuestions, setShowQuestions] = useState(false);
+      const [isDark, setIsDark] = useState(false);
+
+      // Load theme preference
+      useEffect(() => {
+        const saved = localStorage.getItem('cnn_theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const initialDark = saved ? saved === 'dark' : prefersDark;
+        setIsDark(initialDark);
+        document.documentElement.classList.toggle('dark', initialDark);
+      }, []);
+
+      // Apply theme changes
+      useEffect(() => {
+        document.documentElement.classList.toggle('dark', isDark);
+        localStorage.setItem('cnn_theme', isDark ? 'dark' : 'light');
+      }, [isDark]);
+
+      const section = sections[activeSection];
+      const questions = discussionQuestions[activeSection];
+
+      const tabs = useMemo(() => Object.entries(sections), []);
+
+      return (
+        <div className="min-h-screen bg-aurora px-4 py-8 sm:px-6">
+          <div className="mx-auto max-w-7xl">
+
+            {/* Top bar */}
+            <div className="flex items-center justify-between gap-4 mb-8">
+              <div>
+                <h1 className="text-4xl sm:text-5xl font-bold text-slate-900 dark:text-slate-50">
+                  CNN Implementation Comparison
+                </h1>
+                <p className="mt-2 text-base sm:text-lg text-slate-600 dark:text-slate-300">
+                  Same content, modern UI — from low-level NumPy to high-level Keras.
+                </p>
+              </div>
+
+              {/* Theme toggle (top right) */}
+              <button
+                onClick={() => setIsDark(v => !v)}
+                className="glass rounded-2xl px-4 py-3 shadow-softer hover:shadow-soft transition flex items-center gap-3 text-slate-900 dark:text-slate-50"
+                aria-label="Toggle dark mode"
+                title="Toggle theme"
+              >
+                <div className="grid place-items-center">
+                  {isDark ? <IconMoon /> : <IconSun />}
+                </div>
+                <div className="text-sm font-semibold">
+                  {isDark ? "Dark" : "Light"}
+                </div>
+              </button>
+            </div>
+
+            {/* Tabs */}
+            <div className="glass rounded-3xl p-3 shadow-soft mb-6">
+              <div className="flex flex-wrap gap-2 justify-center">
+                {tabs.map(([key, sec]) => {
+                  const active = key === activeSection;
+                  return (
+                    <button
+                      key={key}
+                      onClick={() => setActiveSection(key)}
+                      className={[
+                        "px-5 py-2.5 rounded-2xl text-sm font-semibold transition-all",
+                        "focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-400 dark:focus:ring-offset-slate-950",
+                        active
+                          ? "text-white shadow-glow bg-gradient-to-r from-sky-500 via-fuchsia-500 to-emerald-500"
+                          : "bg-white/60 dark:bg-white/5 text-slate-700 dark:text-slate-200 hover:bg-white/80 dark:hover:bg-white/10"
+                      ].join(" ")}
+                    >
+                      {sec.title}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Main card */}
+            <div className="glass rounded-[28px] shadow-soft p-6 sm:p-8 animate-floatIn">
+              <div className="flex flex-col gap-6">
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-slate-50">
+                    {section.title}
+                  </h2>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => copyToClipboard(section.numpy)}
+                      className="rounded-2xl px-4 py-2 text-sm font-semibold bg-sky-500/10 text-sky-700 hover:bg-sky-500/15 dark:bg-sky-400/10 dark:text-sky-200 dark:hover:bg-sky-400/15 transition"
+                      title="Copy NumPy code"
+                    >
+                      Copy NumPy
+                    </button>
+                    <button
+                      onClick={() => copyToClipboard(section.tensorflow)}
+                      className="rounded-2xl px-4 py-2 text-sm font-semibold bg-orange-500/10 text-orange-700 hover:bg-orange-500/15 dark:bg-orange-400/10 dark:text-orange-200 dark:hover:bg-orange-400/15 transition"
+                      title="Copy TensorFlow code"
+                    >
+                      Copy TF
+                    </button>
+                    <button
+                      onClick={() => copyToClipboard(section.keras)}
+                      className="rounded-2xl px-4 py-2 text-sm font-semibold bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:bg-emerald-400/10 dark:text-emerald-200 dark:hover:bg-emerald-400/15 transition"
+                      title="Copy Keras code"
+                    >
+                      Copy Keras
+                    </button>
+                  </div>
+                </div>
+
+                {/* Steps */}
+                <div className="rounded-3xl p-5 sm:p-6 bg-white/70 dark:bg-white/5 border border-slate-200/60 dark:border-slate-700/40">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-xl font-bold text-slate-900 dark:text-slate-50">
+                      What Happens Here
+                    </h3>
+                    <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      {section.steps.length} steps
+                    </div>
+                  </div>
+                  <ol className="grid gap-2 sm:grid-cols-2">
+                    {section.steps.map((step, idx) => (
+                      <li key={idx} className="flex gap-3 items-start">
+                        <div className="mt-0.5 h-7 w-7 rounded-2xl bg-gradient-to-r from-sky-500/20 via-fuchsia-500/20 to-emerald-500/20 grid place-items-center border border-slate-200/50 dark:border-slate-700/40">
+                          <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{idx + 1}</span>
+                        </div>
+                        <span className="text-slate-700 dark:text-slate-200 font-semibold">
+                          {step.text}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                {/* Code columns */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                  <div className="rounded-3xl overflow-hidden border border-slate-200/60 dark:border-slate-700/40">
+                    <div className="px-4 py-3 bg-sky-500/10 dark:bg-sky-400/10 flex items-center justify-between">
+                      <div className="text-sm font-bold text-sky-700 dark:text-sky-200">NumPy (Low-Level)</div>
+                      <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Understanding</div>
+                    </div>
+                    <pre className="code-surface text-slate-100 p-4 overflow-x-auto text-xs leading-relaxed">
+                      <code>{section.numpy}</code>
+                    </pre>
+                  </div>
+
+                  <div className="rounded-3xl overflow-hidden border border-slate-200/60 dark:border-slate-700/40">
+                    <div className="px-4 py-3 bg-orange-500/10 dark:bg-orange-400/10 flex items-center justify-between">
+                      <div className="text-sm font-bold text-orange-700 dark:text-orange-200">TensorFlow (Mid-Level)</div>
+                      <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Flexibility</div>
+                    </div>
+                    <pre className="code-surface text-slate-100 p-4 overflow-x-auto text-xs leading-relaxed">
+                      <code>{section.tensorflow}</code>
+                    </pre>
+                  </div>
+
+                  <div className="rounded-3xl overflow-hidden border border-slate-200/60 dark:border-slate-700/40">
+                    <div className="px-4 py-3 bg-emerald-500/10 dark:bg-emerald-400/10 flex items-center justify-between">
+                      <div className="text-sm font-bold text-emerald-700 dark:text-emerald-200">Keras (High-Level)</div>
+                      <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">Productivity</div>
+                    </div>
+                    <pre className="code-surface text-slate-100 p-4 overflow-x-auto text-xs leading-relaxed">
+                      <code>{section.keras}</code>
+                    </pre>
+                  </div>
+                </div>
+
+                {/* Takeaways */}
+                <div className="rounded-3xl p-6 bg-white/70 dark:bg-white/5 border border-slate-200/60 dark:border-slate-700/40">
+                  <h3 className="text-2xl font-bold text-slate-900 dark:text-slate-50 text-center mb-6">
+                    Key Takeaways
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="rounded-3xl p-5 bg-white/80 dark:bg-slate-950/40 border border-sky-500/30">
+                      <div className="text-sm font-extrabold text-sky-700 dark:text-sky-200 mb-2">NumPy</div>
+                      <div className="text-slate-700 dark:text-slate-200 text-sm">{section.takeawayNumpy}</div>
+                    </div>
+                    <div className="rounded-3xl p-5 bg-white/80 dark:bg-slate-950/40 border border-orange-500/30">
+                      <div className="text-sm font-extrabold text-orange-700 dark:text-orange-200 mb-2">TensorFlow</div>
+                      <div className="text-slate-700 dark:text-slate-200 text-sm">{section.takeawayTensorflow}</div>
+                    </div>
+                    <div className="rounded-3xl p-5 bg-white/80 dark:bg-slate-950/40 border border-emerald-500/30">
+                      <div className="text-sm font-extrabold text-emerald-700 dark:text-emerald-200 mb-2">Keras</div>
+                      <div className="text-slate-700 dark:text-slate-200 text-sm">{section.takeawayKeras}</div>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+            {/* Discussion questions */}
+            <div className="mt-6">
+              <button
+                onClick={() => setShowQuestions(v => !v)}
+                className="w-full rounded-3xl py-4 font-semibold text-lg shadow-soft hover:shadow-glow transition text-white
+                           bg-gradient-to-r from-violet-500 via-fuchsia-500 to-rose-500"
+              >
+                {showQuestions ? 'Hide' : 'Show'} Discussion Questions
+              </button>
+
+              {showQuestions && (
+                <div className="glass rounded-[28px] shadow-soft p-6 sm:p-8 mt-4 animate-floatIn">
+                  <h3 className="text-2xl sm:text-3xl font-bold text-center text-slate-900 dark:text-slate-50 mb-6">
+                    Discussion Questions for {section.title}
+                  </h3>
+
+                  <div className="space-y-4">
+                    {Array.isArray(questions) ? (
+                      questions.map((group, idx) => (
+                        <div key={idx} className="rounded-3xl p-6 bg-white/70 dark:bg-white/5 border border-slate-200/60 dark:border-slate-700/40">
+                          <div className="text-lg font-bold text-violet-700 dark:text-violet-200 mb-3">
+                            {group.title}
+                          </div>
+                          <ul className="space-y-2">
+                            {group.questions.map((q, qIdx) => (
+                              <li key={qIdx} className="text-slate-700 dark:text-slate-200">
+                                <span className="font-semibold">{q}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="rounded-3xl p-6 bg-white/70 dark:bg-white/5 border border-slate-200/60 dark:border-slate-700/40">
+                        <div className="text-lg font-bold text-violet-700 dark:text-violet-200 mb-3">
+                          {questions.title}
+                        </div>
+                        <ul className="space-y-2">
+                          {questions.questions.map((q, qIdx) => (
+                            <li key={qIdx} className="text-slate-700 dark:text-slate-200">
+                              <span className="font-semibold">{q}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="mt-10 text-center text-sm text-slate-500 dark:text-slate-400">
+              Built for teaching: same content, improved readability & modern UI.
+            </div>
+
+          </div>
+        </div>
+      );
+    }
+
+    // React 18 createRoot
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<CNNComparisonModern />);
+  </script>
+</body>
+</html>
